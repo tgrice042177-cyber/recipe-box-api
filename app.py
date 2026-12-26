@@ -9,6 +9,8 @@ import sqlite3
 
 from flask import Flask, g, jsonify, request
 
+from werkzeug.security import generate_password_hash, check_password_hash
+
 DATABASE = "recipes.db"
 
 app = Flask(__name__)
@@ -127,6 +129,68 @@ def delete_recipe(recipe_id):
         return jsonify({"error": "recipe not found"}), 404
     return "", 204
 
+
+@app.post("/register")
+def register():
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({"error": "JSON body required"}), 400
+
+    username = data.get("username")
+    password = data.get("password")
+
+    if not isinstance(username, str) or not isinstance(password, str):
+        return jsonify({"error": "Username and password required"}), 400
+
+    username = username.strip()
+
+    if not username or not password.strip():
+        return jsonify({"error": "Username and password required"}), 400
+
+    password_hash = generate_password_hash(password, method="pbkdf2:sha256:1000000")
+
+    
+
+    db = get_db()
+
+    try:
+        db.execute(
+            "INSERT INTO users (username, password_hash) VALUES (?, ?)",
+            (username, password_hash)
+        )
+        db.commit()
+    except sqlite3.IntegrityError:
+        db.rollback()
+        return jsonify({"error": "Username already exists"}), 409
+
+    return jsonify({"message": "User registered successfully"}), 201
+
+@app.post("/login")
+def login():
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({"error": "JSON body required"}), 400
+
+    username = data.get("username")
+    password = data.get("password")
+
+    if not isinstance(username, str) or not isinstance(password, str):
+        return jsonify({"error": "Username and password required"}), 400
+
+    if not username.strip() or not password.strip():
+        return jsonify({"error": "Username and password required"}), 400
+
+    user = get_db().execute(
+        "SELECT * FROM users WHERE username = ?",
+        (username.strip(),)
+    ).fetchone()
+
+    if user is None or not check_password_hash(user["password_hash"], password):
+        return jsonify({"error": "Invalid credentials"}), 401
+
+    return jsonify({"message": "Login successful"}), 200
 
 if __name__ == "__main__":
     app.run(debug=True)
