@@ -191,7 +191,10 @@ def login():
     if user is None or not check_password_hash(user["password_hash"], password):
         return jsonify({"error": "Invalid credentials"}), 401
 
-    return jsonify({"message": "Login successful"}), 200
+    return jsonify({
+    "id": user["id"],
+    "username": user["username"]
+}), 200
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(port=5001)
